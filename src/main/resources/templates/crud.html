@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Weather CRUD</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+        }
+
+        input, button {
+            margin: 5px 0;
+            padding: 6px;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        table, th, td {
+            border: 1px solid #ccc;
+        }
+
+        th, td {
+            padding: 8px;
+            text-align: left;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+    </style>
+</head>
+<body>
+<h1>Weather CRUD Operations</h1>
+
+<h2>Create / Update Weather</h2>
+<form id="weatherForm">
+    <input type="hidden" id="weatherId">
+    <label>City:</label><br>
+    <input type="text" id="city" required><br>
+    <label>Temperature (°C):</label><br>
+    <input type="number" step="0.1" id="temperature" required><br>
+    <label>Wind Speed (km/h):</label><br>
+    <input type="number" step="0.1" id="windspeed" required><br>
+    <label>Humidity (%):</label><br>
+    <input type="number" step="0.1" id="humidity" required><br>
+    <label>Condition:</label><br>
+    <input type="text" id="condition" required><br>
+    <label>Timestamp:</label><br>
+    <input type="datetime-local" id="timestamp" step="60" required><br><br>
+    <button type="submit">Save</button>
+    <button type="button" id="clearBtn">Clear</button>
+</form>
+
+<h2>Existing Weather Data</h2>
+<table id="weatherTable">
+    <thead>
+    <tr>
+        <th>ID</th>
+        <th>City</th>
+        <th>Temperature (°C)</th>
+        <th>Wind (km/h)</th>
+        <th>Humidity (%)</th>
+        <th>Condition</th>
+        <th>Timestamp</th>
+        <th>Actions</th>
+    </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<script>
+    const API_BASE = "/api/weather";
+
+    function fetchWeather() {
+        fetch(API_BASE)
+            .then(res => res.json())
+            .then(data => {
+                console.log("Fetched data:", data); // <-- Add this line
+                const tbody = document.querySelector("#weatherTable tbody");
+                tbody.innerHTML = "";
+                data.forEach(item => {
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                    <td>${item.id}</td>
+                    <td>${item.city}</td>
+                    <td>${item.temperature}</td>
+                    <td>${item.windspeed}</td>
+                    <td>${item.humidity}</td>
+                    <td>${item.condition}</td>
+                    <td>${item.timestamp}</td>
+                    <td>
+                        <button onclick="editWeather('${item.id}')">Edit</button>
+                        <button onclick="deleteWeather('${item.id}')">Delete</button>
+                    </td>
+                `;
+                    tbody.appendChild(tr);
+                });
+            })
+            .catch(err => {
+                alert("Error during CRUD operation: " + err.message);
+            });
+    }
+
+
+    function editWeather(id) {
+        fetch(`${API_BASE}/${id}`)
+            .then(res => res.json())
+            .then(data => {
+                document.getElementById("weatherId").value = data.id;
+                document.getElementById("city").value = data.city;
+                document.getElementById("temperature").value = data.temperature;
+                document.getElementById("windspeed").value = data.windspeed;
+                document.getElementById("humidity").value = data.humidity;
+                document.getElementById("condition").value = data.condition;
+                document.getElementById("timestamp").value = data.timestamp;
+            })
+            .catch(err => {
+                alert("Error during CRUD operation: " + err.message);
+            });
+    }
+
+    function deleteWeather(id) {
+        fetch(`${API_BASE}/${id}`, {method: "DELETE"})
+            .then(() => fetchWeather())
+            .catch(err => {
+                alert("Error during CRUD operation: " + err.message);
+            });
+    }
+
+    document.getElementById("weatherForm").addEventListener("submit", function (e) {
+        e.preventDefault();
+        const id = document.getElementById("weatherId").value;
+
+        let ts = document.getElementById("timestamp").value;
+        if (ts) {
+            ts = ts.replace("T", " ");
+            ts = ts + ":00";
+        }
+
+        const payload = {
+            city: document.getElementById("city").value,
+            temperature: parseFloat(document.getElementById("temperature").value),
+            windspeed: parseFloat(document.getElementById("windspeed").value),
+            humidity: parseFloat(document.getElementById("humidity").value),
+            condition: document.getElementById("condition").value,
+            timestamp: ts
+        };
+
+        const method = id ? "PUT" : "POST";
+        const url = id ? `${API_BASE}/${id}` : API_BASE;
+
+        fetch(url, {
+            method: method,
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(payload)
+        })
+            .then(() => {
+                fetchWeather();
+                document.getElementById("weatherForm").reset();
+                document.getElementById("weatherId").value = "";
+            })
+            .catch(err => {
+                alert("Error during CRUD operation: " + err.message);
+            });
+    });
+
+    document.getElementById("clearBtn").addEventListener("click", function () {
+        document.getElementById("weatherForm").reset();
+        document.getElementById("weatherId").value = "";
+    });
+
+    fetchWeather();
+</script>
+
+</body>
+</html>

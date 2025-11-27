@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Reactive Weather Stream</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 30px;
+        }
+
+        input, button {
+            margin: 5px 0;
+            padding: 6px;
+        }
+
+        pre {
+            border: 1px solid #ccc;
+            padding: 10px;
+            height: 400px;
+            overflow-y: scroll;
+            background: #f9f9f9;
+        }
+    </style>
+</head>
+<body>
+<h1>Request Weather Stream</h1>
+
+<label>Min Temperature (°C):</label>
+<input type="number" step="0.1" id="minTemp"><br>
+
+<label>Max Wind Speed (km/h):</label>
+<input type="number" step="0.1" id="maxWind"><br>
+
+<button id="startStreamBtn">Start Stream</button>
+<button id="stopStreamBtn" disabled>Stop Stream</button>
+
+<h2>Streamed Data:</h2>
+<pre id="streamOutput"></pre>
+
+<script>
+    const output = document.getElementById("streamOutput");
+    let eventSource = null;
+
+    function startStream() {
+        const minTemp = document.getElementById("minTemp").value;
+        const maxWind = document.getElementById("maxWind").value;
+
+        let url = `/api/weather/stream?`;
+        if (minTemp) url += `minTemp=${encodeURIComponent(minTemp)}&`;
+        if (maxWind) url += `maxWind=${encodeURIComponent(maxWind)}&`;
+        url = url.slice(0, -1);
+
+        if (eventSource) {
+            eventSource.close();
+        }
+
+        eventSource = new EventSource(url);
+        output.textContent = "";
+
+        eventSource.onmessage = function (event) {
+            try {
+                const data = JSON.parse(event.data);
+                output.textContent += JSON.stringify(data, null, 2) + "\n";
+            } catch (err) {
+                console.error("Error parsing SSE data:", err);
+            }
+        };
+
+        eventSource.onerror = function (err) {
+            output.textContent += "\n[Streaming error occurred]\n";
+            eventSource.close();
+        };
+
+
+        document.getElementById("startStreamBtn").disabled = true;
+        document.getElementById("stopStreamBtn").disabled = false;
+    }
+
+    function stopStream() {
+        if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+        }
+        document.getElementById("startStreamBtn").disabled = false;
+        document.getElementById("stopStreamBtn").disabled = true;
+    }
+
+    document.getElementById("startStreamBtn").addEventListener("click", startStream);
+    document.getElementById("stopStreamBtn").addEventListener("click", stopStream);
+</script>
+
+</body>
+</html>
