@@ -39,12 +39,19 @@ public class WeatherService {
         return streamWeatherDataContinuously()
                 .flatMap(weather -> {
                     boolean valid = weather.getTemperature() != null && weather.getWindspeed() != null;
+                    boolean noCriteria = (minTemp == null && maxWind == null);
 
-                    boolean isSignificant = valid &&
+                    if (!valid || noCriteria) {
+                        return Mono.just(weather);
+                    }
+
+                    boolean isSignificant =
                             (minTemp == null || weather.getTemperature() > minTemp) &&
-                            (maxWind == null || weather.getWindspeed() < maxWind);
+                                    (maxWind == null || weather.getWindspeed() < maxWind);
 
-                    return isSignificant ? weatherRepository.save(weather) : Mono.just(weather);
+                    return isSignificant
+                            ? weatherRepository.save(weather)
+                            : Mono.just(weather);
                 })
                 .onErrorResume(e -> {
                     WeatherDto errorDto = new WeatherDto();
@@ -52,6 +59,7 @@ public class WeatherService {
                     return Mono.just(errorDto);
                 });
     }
+
 
     private WeatherDto transformData(WeatherDto data) {
         if (data.getTemperature() != null) {
